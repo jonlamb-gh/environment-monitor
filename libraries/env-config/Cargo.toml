@@ -1,0 +1,13 @@
+[package]
+name = "env-config"
+version = "1.0.0"
+edition = "2024"
+authors = ["Jon Lamb"]
+
+[dependencies.embassy-net]
+version = "0.7.1"
+default-features = false
+features = ["medium-ethernet", "proto-ipv4", "udp"]
+
+[dependencies.wire-protocols]
+path = "../wire-protocols"

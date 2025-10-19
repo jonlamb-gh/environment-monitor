@@ -1,0 +1,16 @@
+[package]
+name = "wire-protocols"
+version = "0.1.0"
+edition = "2024"
+authors = ["Jon Lamb"]
+
+[dependencies]
+defmt = "1"
+
+[dependencies.bitfield]
+version = "0.19"
+default-features = false
+
+[dependencies.byteorder]
+version = "1"
+default-features = false

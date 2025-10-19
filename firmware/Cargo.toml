@@ -1,0 +1,73 @@
+[package]
+name = "envmon"
+version = "1.0.0"
+edition = "2024"
+authors = ["Jon Lamb"]
+build = "build.rs"
+
+[[bin]]
+name = "envmon"
+path = "src/main.rs"
+
+[dependencies]
+embassy-stm32 = { version = "0.4.0", features = ["stm32f407zg", "unstable-pac", "time-driver-any", "exti", "defmt"]  }
+embassy-sync = { version = "0.7.2" }
+embassy-executor = { version = "0.9.1", features = ["arch-cortex-m", "executor-thread"] }
+embassy-time = { version = "0.5.0", features = ["defmt-timestamp-uptime", "tick-hz-32_768"] }
+embassy-embedded-hal = "0.5"
+embassy-futures = "0.1.2"
+embassy-net = { version = "0.7.1", features = ["defmt", "udp", "tcp", "proto-ipv4", "medium-ethernet" ] }
+embassy-boot-stm32 = { version = "0.6", features = ["defmt"] }
+embassy-boot = { version = "0.6", features = ["defmt"] }
+
+defmt = "1.0"
+defmt-rtt = "1.1"
+
+cortex-m = { version = "0.7.7", features = ["inline-asm", "critical-section-single-core"] }
+cortex-m-rt = "0.7.5"
+embedded-io = "0.7"
+embedded-io-async = "0.6"
+embedded-hal-async = "1.0"
+nb = "1.0.0"
+panic-persist = { version = "0.3", features = ["custom-panic-handler", "utf8"] }
+bitflags = "2.9"
+static_cell = "2"
+sensirion-i2c = "0.4"
+scroll = { version = "0.13", default-features = false, features = [] }
+static_assertions = "1"
+# TODO migrate to upstream
+# https://github.com/Sensirion/gas-index-algorithm/tree/master/sensirion-gas-index-algorithm-rs
+gas-index-algorithm = "0.1"
+heapless = "0.9"
+sha2 = { version = "0.10", default-features = false, features = ["force-soft"] }
+
+# TODO migrate to upstream
+# https://github.com/sirhcel/sht4x/pull/7
+[dependencies.sht4x]
+#version = "0.1"
+git = "https://github.com/jonlamb-gh/sht4x.git"
+branch = "updates"
+default-features = false
+features = ["async"]
+
+[dependencies.aqi]
+version = "0.2"
+default-features = false
+
+[dependencies.embedded-graphics]
+version = "0.8"
+default-features = false
+
+[dependencies.wire-protocols]
+path = "../libraries/wire-protocols"
+
+[build-dependencies.built]
+version = "0.8"
+features = ["git2", "chrono"]
+
+[build-dependencies.env-config]
+path = "../libraries/env-config"
+
+[profile.release]
+lto = true
+debug = 2
