@@ -6,22 +6,22 @@ use {defmt_rtt as _, panic_persist as _};
 use core::panic::PanicInfo;
 use defmt::{debug, error, info};
 use embassy_boot_stm32::{AlignedBuffer, FirmwareUpdater, FirmwareUpdaterConfig};
-use embassy_embedded_hal::{adapter::BlockingAsync, shared_bus::asynch::i2c::I2cDevice};
+use embassy_embedded_hal::adapter::BlockingAsync;
 use embassy_executor::Spawner;
-use embassy_net::{EthernetAddress, Ipv4Address, StackResources, tcp, udp};
+use embassy_net::{tcp, udp, EthernetAddress, Ipv4Address, StackResources};
 use embassy_stm32::{
-    Config, bind_interrupts,
+    bind_interrupts,
     eth::{self, Ethernet, GenericPhy, PacketQueue},
     flash::{Flash, WRITE_SIZE},
     gpio::{Level, Output, Speed},
     i2c::{self, I2c},
-    mode, peripherals,
+    peripherals,
     rng::{self, Rng},
     time::Hertz,
     usart::{self, BufferedUart, Uart},
     wdg::IndependentWatchdog,
+    Config,
 };
-use embassy_sync::blocking_mutex::raw::NoopRawMutex;
 use embassy_sync::mutex::Mutex;
 use embassy_time::Timer;
 use heapless::String;
@@ -34,15 +34,15 @@ use crate::{
     drivers::sgp41::DefaultSgp41,
     drivers::sht40::DefaultSht40,
     reset_reason::ResetReason,
-    tasks::data_manager::{DataManagerTaskState, data_manager_task},
-    tasks::led_heartbeat::{LedHeartbeatTaskState, led_heartbeat_task},
+    tasks::data_manager::{data_manager_task, DataManagerTaskState},
+    tasks::led_heartbeat::{led_heartbeat_task, LedHeartbeatTaskState},
     tasks::net::net_task,
-    tasks::pms5003::{Pms5003TaskState, pms5003_task},
-    tasks::s8lp::{S8LpTaskState, s8lp_task},
-    tasks::sgp41::{Sgp41TaskState, sgp41_task},
-    tasks::sht40::{self, Sht40TaskState, sht40_task},
+    tasks::pms5003::{pms5003_task, Pms5003TaskState},
+    tasks::s8lp::{s8lp_task, S8LpTaskState},
+    tasks::sgp41::{sgp41_task, Sgp41TaskState},
+    tasks::sht40::{self, sht40_task, Sht40TaskState},
     tasks::update_manager::{
-        CHUNK_BUFFER_SIZE, DEVICE_INFO_STRING_SIZE, UpdateManagerTaskState, update_manager_task,
+        update_manager_task, UpdateManagerTaskState, CHUNK_BUFFER_SIZE, DEVICE_INFO_STRING_SIZE,
     },
 };
 
@@ -66,8 +66,6 @@ static UM_STRING: StaticCell<String<DEVICE_INFO_STRING_SIZE>> = StaticCell::new(
 
 static PMS_BUFFER: StaticCell<[u8; pms5003::BUFFER_SIZE]> = StaticCell::new();
 
-static I2C_BUS: StaticCell<Mutex<NoopRawMutex, I2c<'static, mode::Async, i2c::mode::Master>>> =
-    StaticCell::new();
 static SHT40_RAW_MEASUREMENT_CHANNEL: StaticCell<sht40::RawMeasurementChannel> = StaticCell::new();
 static DM_MEASUREMENT_CHANNEL: StaticCell<common::MeasurementChannel> = StaticCell::new();
 
@@ -81,6 +79,8 @@ static TCP_STORAGE: StaticCell<TcpSocketStorage<{ config::DEVICE_PROTO_SOCKET_BU
 bind_interrupts!(struct Irqs {
     USART2 => usart::BufferedInterruptHandler<peripherals::USART2>;
     USART3 => usart::InterruptHandler<peripherals::USART3>;
+    I2C1_EV => i2c::EventInterruptHandler<peripherals::I2C1>;
+    I2C1_ER => i2c::ErrorInterruptHandler<peripherals::I2C1>;
     I2C2_EV => i2c::EventInterruptHandler<peripherals::I2C2>;
     I2C2_ER => i2c::ErrorInterruptHandler<peripherals::I2C2>;
     ETH => eth::InterruptHandler;
@@ -229,31 +229,56 @@ async fn main(spawner: Spawner) {
     );
     wdt.pet();
 
-    // Shared I2C2 bus, data is only shared between tasks on the same executor
-    // NOTE: the SH1106 board has pullups
+    // NOTE: I2C2 is wired up to LTC4311 which has pull-ups
     const I2C_FREQ: u32 = 100_000;
-    info!("Setup: I2C2 ({=u32} Hz)", I2C_FREQ);
-    let mut i2c_config = i2c::Config::default();
-    i2c_config.frequency = Hertz(I2C_FREQ);
-    i2c_config.gpio_speed = Speed::Medium;
-    i2c_config.sda_pullup = false;
-    i2c_config.scl_pullup = false;
-    i2c_config.timeout = embassy_time::Duration::from_millis(100);
-    let mut i2c = I2c::new(
-        p.I2C2, p.PF1, p.PF0, Irqs, p.DMA1_CH7, p.DMA1_CH2, i2c_config,
+    info!("Setup: SHT I2C2 ({=u32} Hz)", I2C_FREQ);
+    let mut sht_i2c_config = i2c::Config::default();
+    sht_i2c_config.frequency = Hertz(I2C_FREQ);
+    sht_i2c_config.gpio_speed = Speed::Medium;
+    sht_i2c_config.sda_pullup = false;
+    sht_i2c_config.scl_pullup = false;
+    sht_i2c_config.timeout = embassy_time::Duration::from_millis(100);
+    let mut sht_i2c = I2c::new(
+        p.I2C2,
+        p.PF1,
+        p.PF0,
+        Irqs,
+        p.DMA1_CH7,
+        p.DMA1_CH2,
+        sht_i2c_config,
     );
 
     // Do a general call/reset
-    i2c.blocking_write(0x00, &[0x06]).ok();
+    sht_i2c.blocking_write(0x00, &[0x06]).ok();
     Timer::after_millis(500).await;
     wdt.pet();
 
-    let i2c_bus = Mutex::new(i2c);
-    let i2c_bus = I2C_BUS.init(i2c_bus);
+    // NOTE: I2C1 PB8/PB9 has on-board pull-ups
+    info!("Setup: SGP I2C1 ({=u32} Hz)", I2C_FREQ);
+    let mut sgp_i2c_config = i2c::Config::default();
+    sgp_i2c_config.frequency = Hertz(I2C_FREQ);
+    sgp_i2c_config.gpio_speed = Speed::Medium;
+    sgp_i2c_config.sda_pullup = false;
+    sgp_i2c_config.scl_pullup = false;
+    sgp_i2c_config.timeout = embassy_time::Duration::from_millis(100);
+
+    let mut sgp_i2c = I2c::new(
+        p.I2C1,
+        p.PB8,
+        p.PB9,
+        Irqs,
+        p.DMA1_CH6,
+        p.DMA1_CH0,
+        sgp_i2c_config,
+    );
+
+    // Do a general call/reset
+    sgp_i2c.blocking_write(0x00, &[0x06]).ok();
+    Timer::after_millis(500).await;
+    wdt.pet();
 
     info!("Setup: SHT40");
-    let sht40_i2c = I2cDevice::new(i2c_bus);
-    let mut sht40 = DefaultSht40::new(sht40_i2c).await.unwrap();
+    let mut sht40 = DefaultSht40::new(sht_i2c).await.unwrap();
     debug!(
         "SHT40: serial number {}",
         sht40.serial_number().await.unwrap()
@@ -265,8 +290,7 @@ async fn main(spawner: Spawner) {
     );
 
     info!("Setup: SGP41");
-    let sgp41_i2c = I2cDevice::new(i2c_bus);
-    let mut sgp41 = DefaultSgp41::new(sgp41_i2c).await.unwrap();
+    let mut sgp41 = DefaultSgp41::new(sgp_i2c).await.unwrap();
     debug!(
         "SGP41: serial number {}",
         sgp41.serial_number().await.unwrap()

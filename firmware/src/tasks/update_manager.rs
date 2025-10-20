@@ -3,10 +3,10 @@ use crate::{
     config,
 };
 use core::fmt::{self, Write as FmtWrite};
-use defmt::{debug, warn};
+use defmt::{debug, info, warn};
 use embassy_boot::FirmwareUpdaterError;
 use embassy_net::tcp::{self, TcpSocket};
-use embassy_time::{Duration, Timer, with_timeout};
+use embassy_time::{with_timeout, Duration, Timer};
 use embedded_io_async::{Read, Write};
 use heapless::String;
 use sha2::Sha256;
@@ -112,21 +112,13 @@ impl UpdateManagerTaskState {
         Ok(())
     }
 
+    // NOTE: this was a display related routine, just logging now
     async fn display_info(&self, status: FirmwareUpdateStatus) {
-        /* TODO just log instead
         let progress_percent = self
             .update_in_progress
             .map(|total_size| (self.bytes_written * 100 / total_size) as u8)
             .unwrap_or(0);
-        let info = FirmwareUpdateInfo {
-            status,
-            bytes_written: self.bytes_written,
-            progress_percent,
-        };
-        self.display_sender
-            .send(DisplayMessage::FirmwareUpdateInfo(info))
-            .await;
-            */
+        info!("Fw update status={} {}%", status, progress_percent);
     }
 
     async fn reset(&mut self) {

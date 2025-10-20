@@ -1,9 +1,7 @@
 use core::fmt;
 use defmt::Format;
 use embassy_embedded_hal::shared_bus::I2cDeviceError;
-use embassy_embedded_hal::shared_bus::asynch::i2c::I2cDevice;
 use embassy_stm32::{i2c, mode};
-use embassy_sync::blocking_mutex::raw::NoopRawMutex;
 use embassy_time::{Delay, Timer};
 use embedded_hal_async::i2c::I2c;
 use sht4x::{Precision, Sht4x};
@@ -80,8 +78,7 @@ impl CombinedMeasurement {
     }
 }
 
-pub type DefaultSht40 =
-    Sht40<I2cDevice<'static, NoopRawMutex, i2c::I2c<'static, mode::Async, i2c::mode::Master>>>;
+pub type DefaultSht40 = Sht40<i2c::I2c<'static, mode::Async, i2c::mode::Master>>;
 
 pub struct Sht40<I2C> {
     drv: Sht4x<I2C, Delay>,
@@ -89,7 +86,7 @@ pub struct Sht40<I2C> {
 
 impl<I2C> Sht40<I2C>
 where
-    I2C: I2c<Error = I2cDeviceError<i2c::Error>>,
+    I2C: I2c<Error = i2c::Error>,
 {
     pub async fn new(i2c: I2C) -> Result<Self, Error> {
         let mut drv = Self {
@@ -148,6 +145,15 @@ impl From<sht4x::Error<I2cDeviceError<i2c::Error>>> for Error {
         match value {
             sht4x::Error::Crc => Error::Crc,
             sht4x::Error::I2c(e) => e.into(),
+            _ => Error::Internal,
+        }
+    }
+}
+
+impl From<sht4x::Error<i2c::Error>> for Error {
+    fn from(value: sht4x::Error<i2c::Error>) -> Self {
+        match value {
+            sht4x::Error::I2c(e) => Error::I2c(e),
             _ => Error::Internal,
         }
     }

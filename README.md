@@ -6,6 +6,14 @@ This will be my next revision of https://github.com/jonlamb-gh/air-gradient-pro-
 
 Switching from RTICv1 to embassy
 
+STM32F407ZGT6
+
+datasheet: https://www.st.com/resource/en/datasheet/dm00037051.pdf
+refman: https://www.st.com/resource/en/reference_manual/rm0090-stm32f405415-stm32f407417-stm32f427437-and-stm32f429439-advanced-armbased-32bit-mcus-stmicroelectronics.pdf
+progman: https://www.st.com/resource/en/programming_manual/pm0214-stm32-cortexm4-mcus-and-mpus-programming-manual-stmicroelectronics.pdf
+errata: https://www.st.com/resource/en/errata_sheet/es0182-stm32f405407xx-and-stm32f415417xx-device-errata-stmicroelectronics.pdf
+
+
 hw:
 * STM32F407ZGTx ([olimex STM32-E407](https://www.olimex.com/Products/ARM/ST/STM32-E407/open-source-hardware) for now)
 * PMS5003

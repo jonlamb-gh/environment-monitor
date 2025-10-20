@@ -6,9 +6,7 @@ use core::fmt;
 use core::num::NonZeroU16;
 use defmt::Format;
 use embassy_embedded_hal::shared_bus::I2cDeviceError;
-use embassy_embedded_hal::shared_bus::asynch::i2c::I2cDevice;
 use embassy_stm32::{i2c, mode};
-use embassy_sync::blocking_mutex::raw::NoopRawMutex;
 use embassy_time::Timer;
 use embedded_hal_async::i2c::I2c;
 
@@ -76,8 +74,7 @@ pub const fn default_compensation() -> sht40::RawMeasurement {
     }
 }
 
-pub type DefaultSgp41 =
-    Sgp41<I2cDevice<'static, NoopRawMutex, i2c::I2c<'static, mode::Async, i2c::mode::Master>>>;
+pub type DefaultSgp41 = Sgp41<i2c::I2c<'static, mode::Async, i2c::mode::Master>>;
 
 pub struct Sgp41<I2C> {
     i2c: I2C,
@@ -85,7 +82,7 @@ pub struct Sgp41<I2C> {
 
 impl<I2C> Sgp41<I2C>
 where
-    I2C: I2c<Error = I2cDeviceError<i2c::Error>>,
+    I2C: I2c<Error = i2c::Error>,
 {
     pub async fn new(i2c: I2C) -> Result<Self, Error> {
         let mut drv: Sgp41<I2C> = Self { i2c };
