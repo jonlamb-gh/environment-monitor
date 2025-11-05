@@ -36,7 +36,9 @@ current setup:
 added
 * I2C1 is wired up to UEXT PB8/PB9
   - SGP41 on I2C1 (has on-board pull-ups)
+    * PB9 SDA, PB8 SCL
   - SHT40 on I2C2 + LTC4311
+    * PF0 SDA, PF1 SCL
 
 
 TODO
@@ -50,3 +52,6 @@ TODO
 https://www.olimex.com/Products/ARM/ST/STM32-E407/open-source-hardware
 
 https://docs.embassy.dev/embassy-stm32/git/stm32f407zg/index.html
+
+
+list PoE extractor in hw/bom table, only for outside box

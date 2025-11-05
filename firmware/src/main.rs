@@ -172,6 +172,7 @@ async fn main(spawner: Spawner) {
     info!("Last panic msg: {}", last_panic_msg);
     info!("############################################################");
 
+    // TODO add a rng based couple of seconds to make them out of phase slightly
     info!(
         "Setup: startup delay {} seconds",
         config::STARTUP_DELAY_SECONDS
@@ -230,6 +231,7 @@ async fn main(spawner: Spawner) {
     wdt.pet();
 
     // NOTE: I2C2 is wired up to LTC4311 which has pull-ups
+    // TODO should be able to bump up the bus speed here, check rise times with scope
     const I2C_FREQ: u32 = 100_000;
     info!("Setup: SHT I2C2 ({=u32} Hz)", I2C_FREQ);
     let mut sht_i2c_config = i2c::Config::default();
@@ -355,7 +357,8 @@ async fn main(spawner: Spawner) {
 
     wdt.pet();
     spawner.spawn(net_task(eth_runner)).unwrap();
-    // TODO use embassy_futures select with timeout
+    // NOTE: watchdog will reset if this takes too long
+    // TODO use embassy_futures select with timeout to log a panic message
     stack.wait_config_up().await;
 
     let dm_state = DataManagerTaskState::new(dm_measurement_channel.receiver(), bcast_socket);
