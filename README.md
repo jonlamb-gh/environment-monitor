@@ -46,7 +46,6 @@ TODO
 * update my driver forks to use defmt
 * remove unused deps in Cargo.toml, copied from example
 * doc `DEF_LOG`, currently in .cargo/config
-* rename `AIR_GRADIENT_` env vars to `ENVMON_`
 
 ## TODO
 
