@@ -46,12 +46,12 @@ TODO
 * update my driver forks to use defmt
 * remove unused deps in Cargo.toml, copied from example
 * doc `DEF_LOG`, currently in .cargo/config
+* rename `AIR_GRADIENT_` env vars to `ENVMON_`
 
 ## TODO
 
 https://www.olimex.com/Products/ARM/ST/STM32-E407/open-source-hardware
 
 https://docs.embassy.dev/embassy-stm32/git/stm32f407zg/index.html
-
 
 list PoE extractor in hw/bom table, only for outside box
